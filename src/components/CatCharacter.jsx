@@ -1,251 +1,206 @@
-import { useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 
-/* ─── Stage configs ─── */
 const STAGE_CONFIG = [
-  { emoji: '🐱', glow: '#7B6CF6', glowR: 90,  speed: 0.5,  amp: 4,  size: 72,  label: 'sleepy'    },
-  { emoji: '🐱', glow: '#2DD4BF', glowR: 100, speed: 0.95, amp: 9,  size: 84,  label: 'kitten'    },
-  { emoji: '😸', glow: '#4ADE80', glowR: 108, speed: 1.15, amp: 11, size: 90,  label: 'happy'     },
-  { emoji: '😼', glow: '#A855F7', glowR: 116, speed: 0.8,  amp: 8,  size: 96,  label: 'cool'      },
-  { emoji: '🙀', glow: '#FB923C', glowR: 122, speed: 1.35, amp: 13, size: 100, label: 'adventure' },
-  { emoji: '😻', glow: '#FFD700', glowR: 130, speed: 1.0,  amp: 10, size: 108, label: 'legend'    },
+  { emoji: '🐱', accessory: null,  orbit: '💤', orbitCount: 1, glow: '#7B6CF6', speed: 14,  amp: 5,  size: 80  },
+  { emoji: '🐱', accessory: null,  orbit: '✨', orbitCount: 0, glow: '#2DD4BF', speed: 10,  amp: 9,  size: 90  },
+  { emoji: '😸', accessory: '🎀',  orbit: '✨', orbitCount: 5, glow: '#4ADE80', speed: 9,   amp: 11, size: 96  },
+  { emoji: '😼', accessory: '🕶️', orbit: '⭐', orbitCount: 4, glow: '#A855F7', speed: 11,  amp: 8,  size: 100 },
+  { emoji: '🙀', accessory: '🪖',  orbit: '⚡', orbitCount: 5, glow: '#FB923C', speed: 7.5, amp: 13, size: 104 },
+  { emoji: '😻', accessory: '👑',  orbit: '❤️', orbitCount: 7, glow: '#FFD700', speed: 10,  amp: 10, size: 112 },
 ];
 
-/* ─── Hex → rgb helper ─── */
-function hexRgb(hex) {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return `${r},${g},${b}`;
-}
+/* Orbiting particle using CSS animation */
+function OrbitParticle({ emoji, index, total, radius, duration, size }) {
+  const angle = (index / total) * 360;
+  const delay = -(index / total) * duration;
 
-/* ─── Multi-layer glow ─── */
-function drawGlow(ctx, cx, cy, color, R, t) {
-  const pulse = 1 + Math.sin(t * 1.8) * 0.06;
-  const rgb = hexRgb(color);
-
-  // Outer soft bloom
-  const g3 = ctx.createRadialGradient(cx, cy, R * 0.3, cx, cy, R * pulse);
-  g3.addColorStop(0, `rgba(${rgb},0.22)`);
-  g3.addColorStop(1, `rgba(${rgb},0)`);
-  ctx.fillStyle = g3;
-  ctx.beginPath(); ctx.ellipse(cx, cy, R * pulse, R * 0.82 * pulse, 0, 0, Math.PI * 2); ctx.fill();
-
-  // Mid ring
-  const g2 = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.62 * pulse);
-  g2.addColorStop(0, `rgba(${rgb},0.38)`);
-  g2.addColorStop(0.6, `rgba(${rgb},0.18)`);
-  g2.addColorStop(1, `rgba(${rgb},0)`);
-  ctx.fillStyle = g2;
-  ctx.beginPath(); ctx.ellipse(cx, cy, R * 0.62 * pulse, R * 0.5 * pulse, 0, 0, Math.PI * 2); ctx.fill();
-
-  // Hot core
-  const g1 = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.28);
-  g1.addColorStop(0, `rgba(${rgb},0.62)`);
-  g1.addColorStop(1, `rgba(${rgb},0)`);
-  ctx.fillStyle = g1;
-  ctx.beginPath(); ctx.ellipse(cx, cy, R * 0.28, R * 0.22, 0, 0, Math.PI * 2); ctx.fill();
-}
-
-/* ─── Accessories: all emoji composited precisely over the cat ─── */
-function drawAccessory(ctx, label, cx, ey, size, t) {
-  const EF = `"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif`;
-  ctx.save();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  const em = (sz, glyph, x, y, alpha = 1, blur = 0, blurColor = '') => {
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.font = `${sz}px ${EF}`;
-    if (blur) { ctx.shadowColor = blurColor; ctx.shadowBlur = blur; }
-    ctx.fillText(glyph, x, y);
-    ctx.restore();
-  };
-
-  if (label === 'sleepy') {
-    // 💤 floats up and right of head
-    const py = ey - size * 0.52 + Math.sin(t * 0.65) * 5;
-    em(size * 0.3, '💤', cx + size * 0.44, py, 0.88);
-  }
-
-  if (label === 'happy') {
-    // 🎀 bow tucked between / on top of one ear
-    em(size * 0.42, '🎀', cx + size * 0.26, ey - size * 0.47, 0.97);
-    // orbiting ✨
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 + t * 0.75;
-      const alpha = 0.48 + Math.sin(t * 1.2 + i) * 0.36;
-      em(size * 0.2, '✨', cx + Math.cos(a) * size * 0.76, ey + Math.sin(a) * size * 0.5, alpha);
-    }
-  }
-
-  if (label === 'cool') {
-    // 🕶️ laid directly over the cat's eye band
-    em(size * 0.68, '🕶️', cx, ey - size * 0.07, 0.97);
-
-    // gold chain drawn (no good chain emoji) — but slim & minimal
-    ctx.save();
-    ctx.globalAlpha = 0.82;
-    ctx.strokeStyle = '#D4AF37';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([3, 3]);
-    ctx.beginPath();
-    ctx.moveTo(cx - size * 0.36, ey + size * 0.34);
-    ctx.quadraticCurveTo(cx, ey + size * 0.43, cx + size * 0.36, ey + size * 0.34);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // pendant — use ⭐ emoji so it matches
-    em(size * 0.2, '⭐', cx, ey + size * 0.44, 0.9, 8, '#FFD700');
-    ctx.restore();
-
-    // orbiting ⭐
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + t * 0.52;
-      const alpha = 0.42 + Math.sin(t + i) * 0.34;
-      em(size * 0.19, '⭐', cx + Math.cos(a) * size * 0.82, ey + Math.sin(a) * size * 0.5, alpha);
-    }
-  }
-
-  if (label === 'adventure') {
-    // 🪖 military/explorer helmet sitting on top of head
-    em(size * 0.52, '🪖', cx, ey - size * 0.5, 0.97);
-    // 🧣 scarf peeking below chin, offset so it looks worn
-    em(size * 0.38, '🧣', cx + size * 0.28, ey + size * 0.38, 0.88);
-    // orbiting ⚡
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 + t * 1.1;
-      const alpha = 0.46 + Math.sin(t * 1.4 + i) * 0.38;
-      em(size * 0.22, '⚡', cx + Math.cos(a) * size * 0.84, ey + Math.sin(a) * size * 0.5, alpha);
-    }
-  }
-
-  if (label === 'legend') {
-    // 👑 crown glowing above head
-    em(size * 0.54, '👑', cx, ey - size * 0.52, 1.0, 22, '#FFD700');
-
-    // spinning dashed halo ring
-    ctx.save();
-    ctx.globalAlpha = 0.5;
-    ctx.strokeStyle = '#FFD700';
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([7, 5]);
-    ctx.lineDashOffset = -t * 24;
-    ctx.beginPath();
-    ctx.ellipse(cx, ey, size * 0.74, size * 0.54, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    // orbiting ❤️ + ⭐ alternating
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2 + t * 0.62;
-      const fsz = size * (0.18 + Math.sin(t * 0.9 + i) * 0.03);
-      const alpha = 0.52 + Math.sin(t + i) * 0.36;
-      em(fsz, i % 2 === 0 ? '❤️' : '⭐',
-        cx + Math.cos(a) * size * 0.88,
-        ey + Math.sin(a) * size * 0.52, alpha);
-    }
-
-    // subtle light rays
-    ctx.save();
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2 + t * 0.1;
-      ctx.globalAlpha = 0.12 + Math.sin(t * 1.4 + i) * 0.07;
-      ctx.strokeStyle = '#FFD700';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * size * 0.58, ey + Math.sin(a) * size * 0.44);
-      ctx.lineTo(cx + Math.cos(a) * size * 0.88, ey + Math.sin(a) * size * 0.66);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  ctx.restore();
-}
-
-/* ─── Main canvas component ─── */
-function CatCanvas({ config, stageLevel }) {
-  const canvasRef = useRef(null);
-  const rafRef    = useRef(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const dpr = window.devicePixelRatio || 1;
-    const W = 220, H = 230;
-    canvas.width  = W * dpr;
-    canvas.height = H * dpr;
-    canvas.style.width  = `${W}px`;
-    canvas.style.height = `${H}px`;
-    const ctx = canvas.getContext('2d');
-    ctx.scale(dpr, dpr);
-
-    const cx = W / 2;
-    const cy = H / 2 + 14;
-    let start = null;
-
-    function frame(ts) {
-      if (!start) start = ts;
-      const t = (ts - start) / 1000;
-      ctx.clearRect(0, 0, W, H);
-
-      const floatY = Math.sin(t * config.speed) * config.amp;
-      const ey = cy + floatY;
-
-      // ── Glow layers ──
-      drawGlow(ctx, cx, ey, config.glow, config.glowR, t);
-
-      // ── Ground shadow ──
-      ctx.save();
-      ctx.globalAlpha = 0.16 - Math.abs(floatY) * 0.005;
-      ctx.fillStyle = '#000';
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + config.size * 0.52 + 6, config.size * 0.42, config.size * 0.1, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // ── Emoji ──
-      ctx.save();
-      ctx.font = `${config.size}px "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.shadowColor = config.glow;
-      ctx.shadowBlur  = 28;
-      ctx.fillText(config.emoji, cx, ey);
-      // Second pass: brighter core glow
-      ctx.shadowBlur = 12;
-      ctx.globalAlpha = 0.6;
-      ctx.fillText(config.emoji, cx, ey);
-      ctx.restore();
-
-      // ── Accessories ──
-      drawAccessory(ctx, config.label, cx, ey, config.size, t);
-
-      rafRef.current = requestAnimationFrame(frame);
-    }
-
-    rafRef.current = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [config, stageLevel]);
-
-  return <canvas ref={canvasRef} style={{ display: 'block' }} />;
+  return (
+    <div style={{
+      position: 'absolute',
+      top: '50%', left: '50%',
+      width: radius * 2, height: radius * 2,
+      marginTop: -radius, marginLeft: -radius,
+      animation: `orbit ${duration}s linear ${delay}s infinite`,
+      pointerEvents: 'none',
+    }}>
+      <div style={{
+        position: 'absolute',
+        top: 0, left: '50%',
+        transform: `rotate(${angle}deg) translateY(-${radius}px) rotate(-${angle}deg)`,
+        fontSize: size,
+        animation: `counterOrbit ${duration}s linear ${delay}s infinite`,
+        opacity: 0.75,
+      }}>
+        {emoji}
+      </div>
+    </div>
+  );
 }
 
 export default function CatCharacter({ stageLevel = 0 }) {
-  const config = STAGE_CONFIG[Math.min(stageLevel, 5)];
+  const cfg = STAGE_CONFIG[Math.min(stageLevel, 5)];
+  const orbitRadius = cfg.size * 0.82;
+  const orbitDuration = stageLevel === 5 ? 6 : stageLevel === 4 ? 4 : 7;
 
   return (
-    <motion.div
-      key={stageLevel}
-      initial={{ scale: 0.4, opacity: 0, y: 30 }}
-      animate={{ scale: 1, opacity: 1, y: 0 }}
-      exit={{ scale: 0.4, opacity: 0, y: -20 }}
-      transition={{ type: 'spring', stiffness: 250, damping: 18 }}
-      style={{ display: 'flex', justifyContent: 'center' }}
-    >
-      <CatCanvas config={config} stageLevel={stageLevel} />
-    </motion.div>
+    <>
+      <style>{`
+        @keyframes orbit {
+          from { transform: rotate(0deg); }
+          to   { transform: rotate(360deg); }
+        }
+        @keyframes counterOrbit {
+          from { transform: rotate(0deg); }
+          to   { transform: rotate(-360deg); }
+        }
+        @keyframes float-0 { 0%,100% { transform: translateY(0px); }  50% { transform: translateY(-5px); } }
+        @keyframes float-1 { 0%,100% { transform: translateY(0px); }  50% { transform: translateY(-9px); } }
+        @keyframes float-2 { 0%,100% { transform: translateY(0px); }  50% { transform: translateY(-11px); } }
+        @keyframes float-3 { 0%,100% { transform: translateY(0px) rotate(-2deg); } 50% { transform: translateY(-8px) rotate(2deg); } }
+        @keyframes float-4 { 0%,100% { transform: translateY(0px); }  50% { transform: translateY(-13px); } }
+        @keyframes float-5 { 0%,100% { transform: translateY(0px) scale(1); } 50% { transform: translateY(-10px) scale(1.04); } }
+        @keyframes glowPulse { 0%,100% { opacity: 0.55; transform: scale(1); } 50% { opacity: 0.85; transform: scale(1.08); } }
+        @keyframes spinRing  { from { transform: translate(-50%,-50%) rotate(0deg); } to { transform: translate(-50%,-50%) rotate(360deg); } }
+        @keyframes zzFloat   { 0%,100% { transform: translate(0,0) scale(1); opacity:0.7; } 50% { transform: translate(4px,-8px) scale(1.1); opacity:1; } }
+      `}</style>
+
+      <motion.div
+        key={stageLevel}
+        initial={{ scale: 0.4, opacity: 0, y: 30 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        exit={{ scale: 0.4, opacity: 0, y: -20 }}
+        transition={{ type: 'spring', stiffness: 250, damping: 18 }}
+        style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}
+      >
+        {/* Outer container — holds glow + cat + orbits */}
+        <div style={{ position: 'relative', width: orbitRadius * 2 + 60, height: orbitRadius * 2 + 60, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+
+          {/* Glow blob */}
+          <div style={{
+            position: 'absolute', top: '50%', left: '50%',
+            transform: 'translate(-50%,-50%)',
+            width: cfg.size * 1.8, height: cfg.size * 1.6,
+            borderRadius: '50%',
+            background: `radial-gradient(ellipse, ${cfg.glow}55 0%, ${cfg.glow}18 45%, transparent 70%)`,
+            animation: 'glowPulse 2.5s ease-in-out infinite',
+            pointerEvents: 'none',
+          }} />
+
+          {/* Legend spinning ring */}
+          {stageLevel === 5 && (
+            <div style={{
+              position: 'absolute', top: '50%', left: '50%',
+              width: orbitRadius * 2 + 20, height: orbitRadius * 1.5,
+              border: `2.5px dashed ${cfg.glow}88`,
+              borderRadius: '50%',
+              animation: 'spinRing 5s linear infinite',
+              pointerEvents: 'none',
+            }} />
+          )}
+
+          {/* Orbital particles */}
+          {cfg.orbitCount > 0 && Array.from({ length: cfg.orbitCount }, (_, i) => (
+            <OrbitParticle
+              key={i}
+              emoji={cfg.orbit}
+              index={i}
+              total={cfg.orbitCount}
+              radius={orbitRadius}
+              duration={orbitDuration}
+              size={cfg.size * 0.18}
+            />
+          ))}
+
+          {/* Floating cat + accessory */}
+          <div style={{
+            position: 'relative',
+            animation: `float-${stageLevel} ${cfg.speed}s ease-in-out infinite`,
+            filter: `drop-shadow(0 16px 24px rgba(0,0,0,0.35)) drop-shadow(0 0 18px ${cfg.glow}66)`,
+            display: 'flex', flexDirection: 'column', alignItems: 'center',
+          }}>
+            {/* Top accessory (bow / helmet / crown) */}
+            {cfg.accessory && cfg.accessory !== '🕶️' && (
+              <div style={{
+                fontSize: cfg.size * 0.44,
+                marginBottom: cfg.accessory === '👑' ? -cfg.size * 0.18 : cfg.accessory === '🪖' ? -cfg.size * 0.22 : -cfg.size * 0.12,
+                zIndex: 2,
+                filter: stageLevel === 5 ? `drop-shadow(0 0 10px ${cfg.glow}cc)` : 'none',
+                alignSelf: cfg.accessory === '🎀' ? 'flex-end' : 'center',
+                marginRight: cfg.accessory === '🎀' ? cfg.size * 0.06 : 0,
+              }}>
+                {cfg.accessory}
+              </div>
+            )}
+
+            {/* Main emoji */}
+            <div style={{ fontSize: cfg.size, lineHeight: 1, position: 'relative', zIndex: 1 }}>
+              {cfg.emoji}
+
+              {/* Sunglasses overlay for stage 3 */}
+              {cfg.accessory === '🕶️' && (
+                <div style={{
+                  position: 'absolute',
+                  top: '28%', left: '50%',
+                  transform: 'translateX(-50%)',
+                  fontSize: cfg.size * 0.62,
+                  lineHeight: 1,
+                  pointerEvents: 'none',
+                }}>
+                  🕶️
+                </div>
+              )}
+            </div>
+
+            {/* Sleepy ZZZ */}
+            {stageLevel === 0 && (
+              <div style={{
+                position: 'absolute', top: '-10%', right: '-5%',
+                display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1,
+              }}>
+                {['z','z','Z'].map((z, i) => (
+                  <span key={i} style={{
+                    fontSize: 10 + i * 4, fontWeight: 800, color: '#C4B5FD',
+                    opacity: 0.5 + i * 0.2,
+                    animation: `zzFloat ${2 + i * 0.4}s ease-in-out ${i * 0.3}s infinite`,
+                  }}>{z}</span>
+                ))}
+              </div>
+            )}
+
+            {/* Gold chain for stage 3 */}
+            {stageLevel === 3 && (
+              <div style={{
+                marginTop: -cfg.size * 0.08,
+                fontSize: cfg.size * 0.28,
+                opacity: 0.9,
+                filter: 'drop-shadow(0 0 4px #D4AF37)',
+              }}>
+                ⛓️⭐⛓️
+              </div>
+            )}
+
+            {/* Scarf for stage 4 */}
+            {stageLevel === 4 && (
+              <div style={{
+                marginTop: -cfg.size * 0.1,
+                fontSize: cfg.size * 0.32,
+                opacity: 0.88,
+              }}>
+                🧣
+              </div>
+            )}
+          </div>
+
+          {/* Ground shadow */}
+          <div style={{
+            position: 'absolute', bottom: 4, left: '50%',
+            transform: 'translateX(-50%)',
+            width: cfg.size * 0.8, height: 10,
+            background: 'radial-gradient(ellipse, rgba(0,0,0,0.25) 0%, transparent 70%)',
+            borderRadius: '50%',
+          }} />
+        </div>
+      </motion.div>
+    </>
   );
 }
