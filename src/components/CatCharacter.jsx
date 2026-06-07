@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 
 const STAGE_CONFIG = [
-  { emoji: '🐱', accessory: null,  orbit: '💤', orbitCount: 1, glow: '#7B6CF6', speed: 14,  amp: 5,  size: 80  },
+  { emoji: '🥚', accessory: null,  orbit: '💤', orbitCount: 1, glow: '#7B6CF6', speed: 14,  amp: 5,  size: 80  },
   { emoji: '🐱', accessory: null,  orbit: '✨', orbitCount: 0, glow: '#2DD4BF', speed: 10,  amp: 9,  size: 90  },
   { emoji: '😸', accessory: '🎀',  orbit: '✨', orbitCount: 5, glow: '#4ADE80', speed: 9,   amp: 11, size: 96  },
   { emoji: '😼', accessory: '🕶️', orbit: '⭐', orbitCount: 4, glow: '#A855F7', speed: 11,  amp: 8,  size: 100 },
